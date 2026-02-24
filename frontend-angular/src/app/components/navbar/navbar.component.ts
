@@ -1,0 +1,329 @@
+import { Component, EventEmitter, Output, HostListener } from '@angular/core';
+import { CommonModule } from '@angular/common';
+import { RouterLink, Router, NavigationEnd } from '@angular/router';
+import { FormsModule } from '@angular/forms';
+import { StoreService } from '../../services/store.service';
+import { LoginPopupComponent } from '../login-popup/login-popup.component';
+import { getImageUrl } from '../../services/store.service';
+import { filter } from 'rxjs/operators';
+
+@Component({
+  selector: 'app-navbar',
+  standalone: true,
+  imports: [CommonModule, RouterLink, FormsModule, LoginPopupComponent],
+  template: `
+    <div class="navbar">
+      <a routerLink="/">
+        <img src="assets/MealDrop.png" alt="" class="logo" />
+      </a>
+      
+      <!-- Mobile Menu Button -->
+      <button class="mobile-menu-btn" (click)="toggleMobileMenu()">
+        <span class="hamburger" [class.open]="showMobileMenu"></span>
+      </button>
+      
+      <ul class="navbar-menu" [class.mobile-open]="showMobileMenu">
+        <a routerLink="/" 
+           [class.active]="menu === 'Home'" 
+           (click)="setMenu('Home'); closeMobileMenu()">Home</a>
+        <a routerLink="/menu" 
+           [class.active]="menu === 'Menu'"
+           (click)="setMenu('Menu'); closeMobileMenu()">Menu</a>
+        <a (click)="scrollToFooter(); closeMobileMenu()" 
+           [class.active]="menu === 'About'"
+           class="about-link">About us</a>
+        <a routerLink="/contact" 
+           [class.active]="menu === 'Contact'"
+           (click)="setMenu('Contact'); closeMobileMenu()">Contact us</a>
+      </ul>
+      
+      <div class="navbar-right" [class.mobile-open]="showMobileMenu">
+        <div class="navbar-search">
+          <input 
+            type="text" 
+            placeholder="Search food..." 
+            [(ngModel)]="searchTerm"
+            (input)="onSearch()"
+            class="search-input"
+          />
+          <img src="assets/search_icon.png" alt="Search" class="search-icon" />
+        </div>
+        
+        <div class="navbar-icons">
+          <div class="navbar-heart-icon" (click)="navigateTo('/favourite')">
+            <svg width="28" height="28" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+              <path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z" fill="#ff4757" stroke="#ff4757" stroke-width="2"/>
+            </svg>
+            @if (favouriteCount > 0) {
+              <div class="heart-dot">{{ favouriteCount }}</div>
+            }
+          </div>
+
+          <div class="navbar-search-icon">
+            <a routerLink="/cart">
+              <img src="assets/basket_icon.png" alt="" />
+            </a>
+            <div class="dot" [class.hidden]="getTotalCartAmount() === 0"></div>
+          </div>
+        </div>
+        
+        @if (!token) {
+          <button (click)="onLoginClick()" class="sign-in-btn">SIGN IN</button>
+        } @else {
+          <div class="navbar-profile">
+            <img [src]="getProfileImageUrl(userImage)" alt="" />
+            <ul class="nav-profile-dropdown">
+              <!-- Profile Section -->
+              <li class="profile-section" (click)="navigateTo('/profile')">
+                <div class="profile-info">
+                  <p class="profile-name">{{ userName || 'User' }}</p>
+                  <p class="profile-email">{{ userEmail || '' }}</p>
+                </div>
+              </li>
+              <hr />
+              <li (click)="navigateTo('/myorders')">
+                <img src="assets/bag_icon.png" alt="" /><p>Orders</p>
+              </li>
+              <hr />
+              <li (click)="logout()">
+                <img src="assets/logout_icon.png" alt="" /><p>Logout</p>
+              </li>
+            </ul>
+          </div>
+        }
+      </div>
+    </div>
+    
+    @if (showLogin) {
+      <app-login-popup (close)="closeLoginPopup()"></app-login-popup>
+    }
+    
+    <!-- Mobile Menu Overlay -->
+    @if (showMobileMenu) {
+      <div class="mobile-overlay" (click)="closeMobileMenu()"></div>
+    }
+  `,
+  styles: [`
+    .navbar { display: flex; justify-content: space-between; align-items: center; padding: 2px 60px; background: #fff; box-shadow: 0 2px 10px rgba(0,0,0,0.1); position: relative; z-index: 1000; }
+    .logo { width: 160px; }
+    .navbar-menu { display: flex; margin-left: -100px; gap: 65px; list-style: none; }
+    .navbar-menu a { text-decoration: none; color: #666; font-weight: 600; font-size: 18px; cursor: pointer; transition: color 0.3s; padding: 8px 0; position: relative; }
+    .navbar-menu a.about-link { text-decoration: none; }
+    .navbar-menu a::after { content: ''; position: absolute; bottom: 0; left: 0; width: 0; height: 2px; background: #ff6347; transition: width 0.3s; }
+    .navbar-menu a:hover::after, .navbar-menu a.active::after { width: 100%; }
+    .navbar-menu a:hover, .navbar-menu a.active { color: #ff6347; }
+    .navbar-right { display: flex; align-items: center; gap: 30px; }
+    .navbar-search { position: relative; display: flex; align-items: center; }
+    .search-input { width: 280px; padding: 12px 45px 12px 20px; border: 2px solid #f0f0f0; border-radius: 30px; outline: none; font-size: 15px; color: #333; background: #fafafa; transition: all 0.3s ease; }
+    .search-input::placeholder { color: #999; }
+    .search-input:focus { border-color: #ff6347; background: #fff; box-shadow: 0 2px 10px rgba(255, 99, 71, 0.1); }
+    .search-icon { position: absolute; right: 15px; cursor: pointer; transition: transform 0.2s; }
+    .search-icon:hover { transform: scale(1.1); }
+    .navbar-icons { display: flex; align-items: center; gap: 30px; }
+    .navbar-search-icon { position: relative; display: flex; align-items: center; }
+    .navbar-search-icon img { cursor: pointer; }
+    .navbar-heart-icon { position: relative; cursor: pointer; display: flex; align-items: center; transition: transform 0.2s; }
+    .navbar-heart-icon:hover { transform: scale(1.1); }
+    .navbar-heart-icon svg { filter: drop-shadow(0 2px 4px rgba(255, 71, 87, 0.3)); }
+    .heart-dot { position: absolute; min-width: 18px; height: 18px; background: linear-gradient(135deg, #ff6b6b, #ff4757); color: white; border-radius: 50%; top: -5px; right: -5px; display: flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 700; padding: 2px 5px; box-shadow: 0 2px 5px rgba(255, 71, 87, 0.4); }
+    .dot { position: absolute; min-width: 10px; height: 10px; background-color: #ff6347; border-radius: 50%; top: -5px; right: -5px; }
+    .hidden { display: none; }
+    button { background: #ff6347; color: white; padding: 14px 35px; border-radius: 30px; border: none; cursor: pointer; font-weight: 600; font-size: 16px; transition: all 0.3s ease; box-shadow: 0 4px 15px rgba(255, 99, 71, 0.3); }
+    .sign-in-btn { text-transform: uppercase; letter-spacing: 1px; }
+    button:hover { background: #e5533d; transform: translateY(-2px); box-shadow: 0 6px 20px rgba(255, 99, 71, 0.4); }
+    .navbar-profile { position: relative; cursor: pointer; }
+    .navbar-profile > img { width: 40px; height: 40px; border-radius: 50%; object-fit: cover; }
+    .nav-profile-dropdown { position: absolute; right: 0; top: 100%; background: white; box-shadow: 0 5px 15px rgba(0,0,0,0.1); border-radius: 8px; padding: 10px; display: none; min-width: 180px; z-index: 100; }
+    .navbar-profile:hover .nav-profile-dropdown { display: block; }
+    .nav-profile-dropdown li { display: flex; align-items: center; gap: 10px; padding: 12px; cursor: pointer; color: #666; border-radius: 5px; transition: all 0.2s; }
+    .nav-profile-dropdown li:hover { background: #fff5f5; color: #ff6347; }
+    .nav-profile-dropdown li img { width: 20px; }
+    .nav-profile-dropdown li svg { width: 20px; height: 20px; }
+    hr { border: none; border-top: 1px solid #eee; margin: 5px 0; }
+    .profile-section { padding: 15px 12px !important; }
+    .profile-info { display: flex; flex-direction: column; gap: 2px; }
+    .profile-name { font-weight: 600; color: #333; font-size: 14px; }
+    .profile-email { font-size: 12px; color: #888; }
+    
+    /* Mobile Menu Button */
+    .mobile-menu-btn { display: none; background: none; padding: 0; box-shadow: none; }
+    .mobile-menu-btn:hover { background: none; transform: none; box-shadow: none; }
+    .hamburger { display: block; width: 25px; height: 3px; background: #333; position: relative; transition: all 0.3s; }
+    .hamburger::before, .hamburger::after { content: ''; position: absolute; width: 25px; height: 3px; background: #333; transition: all 0.3s; }
+    .hamburger::before { top: -8px; }
+    .hamburger::after { top: 8px; }
+    .hamburger.open { background: transparent; }
+    .hamburger.open::before { top: 0; transform: rotate(45deg); }
+    .hamburger.open::after { top: 0; transform: rotate(-45deg); }
+    
+    /* Mobile Overlay */
+    .mobile-overlay { display: none; }
+    
+    /* Responsive Styles */
+    @media (max-width: 1024px) {
+      .navbar { padding: 15px 40px; }
+      .navbar-menu { gap: 40px; margin-left: -50px; }
+      .navbar-menu a { font-size: 16px; }
+      .search-input { width: 200px; }
+      .logo { width: 130px; }
+    }
+    
+    @media (max-width: 768px) {
+      .navbar { padding: 12px 20px; }
+      .logo { width: 110px; }
+      
+      /* Show mobile menu button */
+      .mobile-menu-btn { display: block; position: absolute; right: 70px; top: 50%; transform: translateY(-50%); z-index: 1001; }
+      
+      /* Mobile menu styles */
+      .navbar-menu { 
+        position: fixed; 
+        top: 60px; 
+        left: 0; 
+        right: 0; 
+        background: white; 
+        flex-direction: column; 
+        gap: 0; 
+        margin-left: 0;
+        padding: 20px;
+        box-shadow: 0 5px 15px rgba(0,0,0,0.1);
+        transform: translateY(-150%);
+        transition: transform 0.3s ease;
+        z-index: 999;
+      }
+      .navbar-menu.mobile-open { transform: translateY(0); }
+      .navbar-menu a { padding: 15px 0; border-bottom: 1px solid #eee; font-size: 16px; }
+      
+      /* Mobile right section */
+      .navbar-right { 
+        position: fixed; 
+        top: 60px; 
+        right: 0; 
+        background: white; 
+        flex-direction: column; 
+        gap: 20px; 
+        padding: 20px;
+        width: 100%;
+        box-shadow: 0 5px 15px rgba(0,0,0,0.1);
+        transform: translateX(100%);
+        transition: transform 0.3s ease;
+        z-index: 999;
+      }
+      .navbar-right.mobile-open { transform: translateX(0); }
+      
+      .navbar-search { width: 100%; }
+      .search-input { width: 100%; }
+      .navbar-icons { gap: 20px; }
+      
+      .sign-in-btn { width: 100%; text-align: center; }
+      
+      /* Mobile overlay */
+      .mobile-overlay { 
+        display: block; 
+        position: fixed; 
+        top: 60px; 
+        left: 0; 
+        right: 0; 
+        bottom: 0; 
+        background: rgba(0,0,0,0.5); 
+        z-index: 998;
+      }
+    }
+    
+    @media (max-width: 480px) {
+      .navbar { padding: 10px 15px; }
+      .logo { width: 90px; }
+      .mobile-menu-btn { right: 55px; }
+      .navbar-icons { gap: 15px; }
+      .navbar-heart-icon svg { width: 24px; height: 24px; }
+      .navbar-search-icon img { width: 24px; }
+    }
+  `]
+})
+export class NavbarComponent {
+  @Output() loginClick = new EventEmitter<void>();
+  menu = 'Home';
+  token = '';
+  searchTerm = '';
+  showLogin = false;
+  favouriteCount = 0;
+  userName = '';
+  userEmail = '';
+  userImage = 'assets/profile_icon.png';
+  showMobileMenu = false;
+
+  constructor(private storeService: StoreService, private router: Router) {
+    this.storeService.token$.subscribe((token: string) => {
+      this.token = token;
+      if (token) {
+        this.storeService.fetchUserProfile();
+      }
+    });
+    this.storeService.showLoginPopup$.subscribe((show: boolean) => { this.showLogin = show; });
+    this.storeService.favouriteItems$.subscribe((items: {[key: string]: number}) => { this.favouriteCount = Object.keys(items).length; });
+    this.storeService.user$.subscribe((user) => {
+      if (user) {
+        this.userName = user.name;
+        this.userEmail = user.email;
+        this.userImage = user.image || 'assets/profile_icon.png';
+      }
+    });
+    
+    // Reset menu when navigating to other pages
+    this.router.events.pipe(
+      filter(event => event instanceof NavigationEnd)
+    ).subscribe(() => {
+      const url = this.router.url;
+      if (url === '/') {
+        this.menu = 'Home';
+      } else if (url === '/menu') {
+        this.menu = 'Menu';
+      } else if (url === '/contact') {
+        this.menu = 'Contact';
+      }
+      // For other pages (cart, profile, etc.), don't highlight any menu item
+    });
+  }
+
+  @HostListener('window:resize', ['$event'])
+  onResize() {
+    if (window.innerWidth > 768) {
+      this.showMobileMenu = false;
+    }
+  }
+
+  toggleMobileMenu(): void {
+    this.showMobileMenu = !this.showMobileMenu;
+  }
+
+  closeMobileMenu(): void {
+    this.showMobileMenu = false;
+  }
+
+  setMenu(menu: string): void { this.menu = menu; }
+  
+  scrollToFooter(): void {
+    this.menu = 'About';
+    const footerElement = document.getElementById('footer');
+    if (footerElement) {
+      footerElement.scrollIntoView({ behavior: 'smooth' });
+    }
+  }
+  
+  getTotalCartAmount(): number { return this.storeService.getTotalCartAmount(); }
+  onLoginClick(): void { this.showLogin = true; }
+  closeLoginPopup(): void { this.showLogin = false; }
+  navigateTo(path: string): void { this.router.navigate([path]); }
+  logout(): void { this.storeService.logout(); this.router.navigate(['/']); }
+  onSearch(): void {
+    this.storeService.setSearchTerm(this.searchTerm);
+    if (this.searchTerm) { this.router.navigate(['/'], { queryParams: { search: this.searchTerm } }); }
+    else { this.router.navigate(['/']); }
+  }
+
+  getProfileImageUrl(image: string): string {
+    if (!image) return 'assets/profile_icon.png';
+    return getImageUrl(image);
+  }
+}
+

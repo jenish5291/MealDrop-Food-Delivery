@@ -1,0 +1,194 @@
+import { Component, Input, Output } from '@angular/core';
+import { CommonModule } from '@angular/common';
+
+interface MenuItem {
+  menu_name: string;
+  menu_image: string;
+}
+
+@Component({
+  selector: 'app-explore-menu',
+  standalone: true,
+  imports: [CommonModule],
+  template: `
+    <div class="explore-menu" id="explore-menu">
+      <h1>Explore Our Menu</h1>
+      <p class="explore-menu-text">Discover a world of delicious flavors. From fresh salads to savory pasta, we have something to satisfy every craving.</p>
+      <div class="explore-menu-list">
+        @for (item of menuList; track item.menu_name) {
+          <div (click)="setCategory(item.menu_name)" class="explore-menu-list-item">
+            <img [class.active]="category === item.menu_name" [src]="item.menu_image" alt="" />
+            <p>{{ item.menu_name }}</p>
+          </div>
+        }
+      </div>
+      <hr />
+    </div>
+  `,
+  styles: [`
+    .explore-menu {
+      padding: 50px 60px;
+    }
+    .explore-menu h1 {
+      font-size: 36px;
+      color: #333;
+      margin-bottom: 20px;
+      font-weight: 600;
+    }
+    .explore-menu-text {
+      color: #666;
+      max-width: 700px;
+      margin-bottom: 40px;
+      font-size: 18px;
+      line-height: 1.6;
+    }
+    .explore-menu-list {
+      display: flex;
+      gap: 25px;
+      overflow-x: auto;
+      padding-bottom: 25px;
+      padding-top: 10px;
+      scrollbar-width: thin;
+      scrollbar-color: #ff6347 #f0f0f0;
+    }
+    .explore-menu-list::-webkit-scrollbar {
+      height: 6px;
+    }
+    .explore-menu-list::-webkit-scrollbar-track {
+      background: #f0f0f0;
+      border-radius: 10px;
+    }
+    .explore-menu-list::-webkit-scrollbar-thumb {
+      background: #ff6347;
+      border-radius: 10px;
+    }
+    .explore-menu-list-item {
+      text-align: center;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+    .explore-menu-list-item img {
+      width: 90px;
+      height: 90px;
+      border-radius: 50%;
+      object-fit: cover;
+      transition: all 0.3s ease;
+      border: 3px solid transparent;
+    }
+    .explore-menu-list-item img:hover,
+    .explore-menu-list-item img.active {
+      transform: scale(1.1);
+      border-color: #ff6347;
+      box-shadow: 0 5px 15px rgba(255, 99, 71, 0.3);
+    }
+    .explore-menu-list-item p {
+      margin-top: 12px;
+      color: #666;
+      font-weight: 600;
+      font-size: 16px;
+      transition: color 0.3s;
+    }
+    .explore-menu-list-item:hover p {
+      color: #ff6347;
+    }
+    hr {
+      border: none;
+      border-top: 1px solid #ddd;
+      margin-top: 30px;
+    }
+
+    /* Responsive Styles */
+    @media (max-width: 1024px) {
+      .explore-menu {
+        padding: 40px 40px;
+      }
+      .explore-menu h1 {
+        font-size: 32px;
+      }
+      .explore-menu-text {
+        font-size: 16px;
+        margin-bottom: 30px;
+      }
+      .explore-menu-list {
+        gap: 20px;
+      }
+      .explore-menu-list-item img {
+        width: 80px;
+        height: 80px;
+      }
+    }
+
+    @media (max-width: 768px) {
+      .explore-menu {
+        padding: 30px 25px;
+      }
+      .explore-menu h1 {
+        font-size: 28px;
+        margin-bottom: 15px;
+        text-align: center;
+      }
+      .explore-menu-text {
+        font-size: 15px;
+        margin-bottom: 25px;
+        text-align: center;
+        max-width: 100%;
+      }
+      .explore-menu-list {
+        gap: 18px;
+        padding-bottom: 20px;
+      }
+      .explore-menu-list-item img {
+        width: 70px;
+        height: 70px;
+      }
+      .explore-menu-list-item p {
+        font-size: 14px;
+        margin-top: 10px;
+      }
+    }
+
+    @media (max-width: 480px) {
+      .explore-menu {
+        padding: 25px 15px;
+      }
+      .explore-menu h1 {
+        font-size: 24px;
+      }
+      .explore-menu-text {
+        font-size: 14px;
+        margin-bottom: 20px;
+      }
+      .explore-menu-list {
+        gap: 15px;
+        padding-bottom: 15px;
+      }
+      .explore-menu-list-item img {
+        width: 60px;
+        height: 60px;
+      }
+      .explore-menu-list-item p {
+        font-size: 13px;
+        margin-top: 8px;
+      }
+      hr {
+        margin-top: 20px;
+      }
+    }
+  `]
+})
+export class ExploreMenuComponent {
+  @Input() category = 'All';
+  @Input() setCategory: (cat: string) => void = () => {};
+
+  menuList: MenuItem[] = [
+    { menu_name: "Salad", menu_image: "assets/menu_1.png" },
+    { menu_name: "Rolls", menu_image: "assets/menu_2.png" },
+    { menu_name: "Deserts", menu_image: "assets/menu_3.png" },
+    { menu_name: "Sandwich", menu_image: "assets/menu_4.png" },
+    { menu_name: "Cake", menu_image: "assets/menu_5.png" },
+    { menu_name: "Pure Veg", menu_image: "assets/menu_6.png" },
+    { menu_name: "Pasta", menu_image: "assets/menu_7.png" },
+    { menu_name: "Noodles", menu_image: "assets/menu_8.png" }
+  ];
+}
+

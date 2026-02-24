@@ -1,0 +1,184 @@
+import { Component, OnInit } from '@angular/core';
+import { CommonModule } from '@angular/common';
+import axios from 'axios';
+import { StoreService } from '../../services/store.service';
+
+interface Order {
+  items: OrderItem[];
+  amount: number;
+  status: string;
+}
+
+interface OrderItem {
+  _id: string;
+  name: string;
+  image: string;
+  price: number;
+  quantity: number;
+}
+
+@Component({
+  selector: 'app-my-orders',
+  standalone: true,
+  imports: [CommonModule],
+  template: `
+    <div class="my-orders">
+      <h2>My Orders</h2>
+      <div class="container">
+        @for (order of orders; track order; let i = $index) {
+          <div class="my-orders-order">
+            <div class="order-items">
+              @for (item of order.items; track item._id) {
+                <div class="order-item">
+                  <img [src]="getImageUrl(item.image)" [alt]="item.name" class="item-image" />
+                  <div class="item-details">
+                    <span class="item-name">{{ item.name }}</span>
+                    <span class="item-quantity">Quantity: {{ item.quantity }}</span>
+                  </div>
+              }
+            </div>
+            <div class="order-info">
+              <p class="order-amount">\${{ order.amount }}.00</p>
+              <p class="order-status"><span>&#x25cf;</span> <b>{{ order.status }}</b></p>
+            </div>
+        }
+        @if (orders.length === 0) {
+          <div class="no-orders">
+            <p>No orders found</p>
+          </div>
+        }
+      </div>
+  `,
+  styles: [`
+    .my-orders {
+      padding: 40px 60px;
+      max-width: 1000px;
+      margin: 0 auto;
+    }
+    .my-orders h2 {
+      margin-bottom: 30px;
+      color: #333;
+    }
+    .container {
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+    }
+    .my-orders-order {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 20px;
+      padding: 20px;
+      background: #f8f8f8;
+      border-radius: 10px;
+    }
+    .order-items {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 15px;
+      flex: 1;
+    }
+    .order-item {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      background: white;
+      padding: 10px;
+      border-radius: 8px;
+      min-width: 200px;
+    }
+    .item-image {
+      width: 50px;
+      height: 50px;
+      object-fit: cover;
+      border-radius: 8px;
+    }
+    .item-details {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    .item-name {
+      font-weight: 600;
+      color: #333;
+      font-size: 14px;
+    }
+    .item-quantity {
+      color: #666;
+      font-size: 12px;
+    }
+    .order-info {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      gap: 10px;
+      min-width: 120px;
+    }
+    .order-amount {
+      font-weight: 600;
+      color: #333;
+      font-size: 16px;
+    }
+    .order-status {
+      color: #666;
+      font-size: 14px;
+    }
+    .order-status span {
+      color: #ff6347;
+    }
+    .no-orders {
+      text-align: center;
+      padding: 40px;
+      color: #666;
+    }
+    @media (max-width: 768px) {
+      .my-orders-order {
+        flex-direction: column;
+      }
+      .order-info {
+        flex-direction: row;
+        justify-content: space-between;
+        width: 100%;
+      }
+    }
+  `]
+})
+export class MyOrdersComponent implements OnInit {
+  orders: Order[] = [];
+  token = '';
+  private url = 'http://localhost:4000';
+
+  constructor(private storeService: StoreService) {}
+
+  ngOnInit(): void {
+    this.storeService.token$.subscribe((token: string) => {
+      this.token = token;
+      if (token) {
+        this.fetchOrders();
+      }
+    });
+  }
+
+  getImageUrl(image: string): string {
+    if (!image) return 'assets/food_1.png';
+    if (image.startsWith('http') || image.startsWith('assets/')) return image;
+    return `${this.url}/images/${image}`;
+  }
+
+  async fetchOrders(): Promise<void> {
+    const result = await this.storeService.authenticatedCall<{data: Order[]}>(
+      () => axios.post(
+        `${this.storeService['url']}/api/order/userorders`,
+        {},
+        { headers: { token: this.storeService.getToken() } }
+      )
+    );
+    
+    if (result.success && result.data) {
+      this.orders = (result.data as any).data || [];
+    } else {
+      console.error('Error fetching orders:', result.error);
+    }
+  }
+}
